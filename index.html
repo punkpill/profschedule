@@ -160,7 +160,7 @@ const DAYS=['월','화','수','목','금'];
 const STATES=[null,'am','pm','both'];
 const DEPT_LIST=['소아감염','신생아','감염내과','가정의학과'];
 let profs=JSON.parse(localStorage.getItem('mdschedv1')||'[]');
-let filter='all';
+let selectedHospitals=new Set(); // 선택된 병원 복수 관리
 let editId=null;
 
 function save(){localStorage.setItem('mdschedv1',JSON.stringify(profs));}
@@ -200,44 +200,53 @@ function renderFilters(){
   const bar=document.getElementById('filter-bar');
   bar.innerHTML='';
 
+  // 전체 버튼 — 선택된 병원이 없을 때 활성화
   const allBtn=document.createElement('button');
-  allBtn.className='chip'+(filter==='all'?' on':'');
+  const isAll=selectedHospitals.size===0;
+  allBtn.className='chip'+(isAll?' on':'');
   allBtn.textContent='전체';
   allBtn.dataset.idx='all';
   bar.appendChild(allBtn);
 
   hospitalList.forEach((h,i)=>{
     const btn=document.createElement('button');
-    btn.className='chip'+(filter===h?' on':'');
+    btn.className='chip'+(selectedHospitals.has(h)?' on':'');
     btn.textContent=h;
     btn.dataset.idx=String(i);
     bar.appendChild(btn);
   });
 }
 
-// 이벤트 위임으로 필터 클릭 처리 — innerHTML onclick 완전 제거
+// 이벤트 위임으로 필터 클릭 처리
 document.getElementById('filter-bar').addEventListener('click',function(e){
   const btn=e.target.closest('button');
   if(!btn) return;
   const idx=btn.dataset.idx;
-  if(idx==='all') filter='all';
-  else filter=hospitalList[parseInt(idx)];
+  if(idx==='all'){
+    selectedHospitals.clear(); // 전체 선택 시 초기화
+  } else {
+    const h=hospitalList[parseInt(idx)];
+    if(selectedHospitals.has(h)) selectedHospitals.delete(h); // 이미 선택 → 해제
+    else selectedHospitals.add(h); // 미선택 → 추가
+  }
   renderFilters();
   renderTable();
 });
 
 function renderTable(){
   const card=document.getElementById('tbl-card');
-  const list=filter==='all'?[...profs]:profs.filter(p=>p.hospital===filter);
+  const isAll=selectedHospitals.size===0;
+  const list=isAll?[...profs]:profs.filter(p=>selectedHospitals.has(p.hospital));
 
   if(!list.length){
-    card.innerHTML='<div class="empty">'+(filter==='all'?'＋ 버튼을 눌러<br>첫 번째 교수님을<br>추가해 보세요':'이 병원에 등록된 교수님이 없습니다')+'</div>';
-    if(filter!=='all'){
+    card.innerHTML='<div class="empty">'+(isAll?'＋ 버튼을 눌러<br>첫 번째 교수님을<br>추가해 보세요':'이 병원에 등록된 교수님이 없습니다')+'</div>';
+    if(!isAll && selectedHospitals.size===1){
+      const h=[...selectedHospitals][0];
       const wrap=document.createElement('div');
       wrap.style.cssText='padding:0 16px 16px;';
       const qBtn=document.createElement('button');
       qBtn.className='btn-quick-add';
-      qBtn.textContent='＋ '+filter+'에 교수님 추가';
+      qBtn.textContent='＋ '+h+'에 교수님 추가';
       qBtn.dataset.action='quickadd';
       wrap.appendChild(qBtn);
       card.appendChild(wrap);
@@ -245,7 +254,10 @@ function renderTable(){
     return;
   }
 
-  const hospOrder=filter==='all'?[...new Set(list.map(p=>p.hospital))]:[filter];
+  // 병원 순서: 전체면 등록순, 선택 필터면 선택된 병원 순서 유지
+  const hospOrder=isAll
+    ?[...new Set(list.map(p=>p.hospital))]
+    :[...selectedHospitals].filter(h=>list.some(p=>p.hospital===h));
   const byHosp={};
   list.forEach(p=>{if(!byHosp[p.hospital])byHosp[p.hospital]=[];byHosp[p.hospital].push(p);});
 
@@ -254,10 +266,10 @@ function renderTable(){
   const hr=document.createElement('tr');
   const thName=document.createElement('th');
   thName.className='col-name';
-  if(filter!=='all'){
+  if(!isAll && selectedHospitals.size===1){
     const span=document.createElement('span');
     span.style.cssText='font-size:10px;color:#8FBCDA;font-weight:400;';
-    span.textContent='🏥 '+filter;
+    span.textContent='🏥 '+[...selectedHospitals][0];
     thName.appendChild(span);
   }
   hr.appendChild(thName);
@@ -268,7 +280,8 @@ function renderTable(){
   const tbody=document.createElement('tbody');
   hospOrder.forEach(h=>{
     const ps=byHosp[h]||[];
-    if(filter==='all'){
+    // 전체 보기이거나, 2개 이상 병원 선택 시 병원 구분선 표시
+    if(isAll || selectedHospitals.size>1){
       const htr=document.createElement('tr');
       htr.className='hosp-row';
       const htd=document.createElement('td');
@@ -302,7 +315,8 @@ function renderTable(){
   card.innerHTML='';
   card.appendChild(tbl);
 
-  if(filter!=='all'){
+  if(!isAll && selectedHospitals.size===1){
+    const h=[...selectedHospitals][0];
     const wrap=document.createElement('div');
     wrap.style.cssText='padding:10px 12px 12px;border-top:1px solid #f0f0f0;';
     const qBtn=document.createElement('button');
@@ -321,7 +335,10 @@ document.getElementById('tbl-card').addEventListener('click',function(e){
   const action=el.dataset.action;
   if(action==='edit'){openEdit(Number(el.dataset.id));}
   else if(action==='cycle'){cycleSlot(Number(el.dataset.id),el.dataset.day);}
-  else if(action==='quickadd'){openQuickAdd(filter);}
+  else if(action==='quickadd'){
+    const h=selectedHospitals.size===1?[...selectedHospitals][0]:'';
+    openQuickAdd(h);
+  }
 });
 
 function cycleSlot(id,day){
