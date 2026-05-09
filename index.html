@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="진료 스케줄">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#8FBCDA">
+<title>진료 스케줄</title>
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;background:#f5f4f0;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;}
+
+  .app{max-width:480px;margin:0 auto;padding:0;min-height:100vh;background:#f5f4f0;}
+
+  /* Header */
+  .header{padding:52px 20px 14px;background:#f5f4f0;}
+  .header h1{font-size:22px;font-weight:600;color:#2c2c2e;letter-spacing:-0.5px;}
+  .header p{font-size:13px;color:#8e8e93;margin-top:3px;}
+
+  /* Filter */
+  .filter-bar{display:flex;gap:7px;padding:0 20px 14px;overflow-x:auto;scrollbar-width:none;}
+  .filter-bar::-webkit-scrollbar{display:none;}
+  .chip{padding:6px 14px;border-radius:20px;font-size:13px;border:1.5px solid #ddd;background:#fff;color:#555;cursor:pointer;white-space:nowrap;flex-shrink:0;font-family:inherit;transition:all 0.15s;}
+  .chip.on{background:#8FBCDA;color:#fff;border-color:#8FBCDA;}
+
+  /* Legend */
+  .legend{display:flex;gap:14px;padding:0 20px 14px;flex-wrap:wrap;}
+  .leg{display:flex;align-items:center;gap:5px;font-size:12px;color:#8e8e93;}
+  .leg-box{width:20px;height:14px;border-radius:3px;}
+  .am-bg{background:#A8C8E8;}
+  .pm-bg{background:#F4A896;}
+  .none-bg{background:#e5e5ea;border:1px solid #d1d1d6;}
+
+  /* Table card */
+  .tbl-card{margin:0 16px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.06);}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;}
+  thead th{font-size:12px;font-weight:600;color:#8e8e93;padding:10px 0;text-align:center;border-bottom:1px solid #f0f0f0;background:#fafafa;}
+  thead th.col-name{text-align:left;padding-left:14px;width:76px;}
+  td.name-cell{font-size:12px;font-weight:600;color:#2c2c2e;padding:5px 4px 5px 14px;border-bottom:1px solid #f5f5f5;line-height:1.3;vertical-align:middle;cursor:pointer;}
+  td.name-cell .sub{font-size:10px;font-weight:400;color:#8e8e93;display:block;margin-top:1px;}
+  td.name-cell .lunch-lbl{font-size:9px;font-weight:400;color:#8FBCDA;display:block;margin-top:1px;}
+  tr:last-child td{border-bottom:none;}
+  td.slot-cell{padding:4px 3px;border-bottom:1px solid #f5f5f5;vertical-align:middle;cursor:pointer;}
+  tr:last-child td.slot-cell{border-bottom:none;}
+
+  /* Slot */
+  .slot{height:48px;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;}
+  .half{flex:1;display:flex;align-items:center;justify-content:center;}
+  .half-label{font-size:9px;font-weight:600;color:#3a5a78;}
+  .half-label-pm{font-size:9px;font-weight:600;color:#7a3a2a;}
+  .am-color{background:#A8C8E8;}
+  .pm-color{background:#F4A896;}
+  .empty-color{background:#f0f0f0;}
+
+  /* Hospital group row */
+  .hosp-row td{padding:6px 14px 4px;font-size:11px;font-weight:600;color:#8FBCDA;background:#fafafa;border-bottom:1px solid #f0f0f0;letter-spacing:0.02em;}
+
+  /* Empty */
+  .empty{padding:3rem 1rem;text-align:center;color:#aaa;font-size:14px;line-height:1.8;}
+
+  /* FAB — raised above Tiiny.host ad bar (~60px) */
+  .fab{position:fixed;bottom:90px;right:24px;width:56px;height:56px;border-radius:28px;background:#8FBCDA;color:#fff;border:none;font-size:28px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(143,188,218,0.45);z-index:100;transition:transform 0.1s;}
+  .fab:active{transform:scale(0.94);}
+
+  /* Modal overlay */
+  .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:200;align-items:flex-end;justify-content:center;}
+  .overlay.open{display:flex;}
+  .sheet{background:#fff;border-radius:22px 22px 0 0;padding:20px 20px 100px;width:100%;max-width:480px;}
+  .sheet-handle{width:36px;height:4px;background:#e0e0e0;border-radius:2px;margin:0 auto 18px;}
+  .sheet h2{font-size:17px;font-weight:600;color:#2c2c2e;margin-bottom:18px;}
+
+  /* Form */
+  .form-group{margin-bottom:14px;}
+  .form-label{font-size:12px;color:#8e8e93;margin-bottom:5px;display:block;font-weight:500;}
+  .form-row{display:flex;gap:10px;}
+  .form-row .form-group{flex:1;}
+  .finp,.fsel{width:100%;padding:11px 13px;font-size:15px;border:1.5px solid #e5e5ea;border-radius:12px;background:#fff;color:#2c2c2e;font-family:inherit;appearance:none;-webkit-appearance:none;outline:none;transition:border-color 0.15s;}
+  .finp:focus,.fsel:focus{border-color:#8FBCDA;}
+  .fsel{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23aaa' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center;background-color:#fff;padding-right:34px;}
+  .finp-extra{margin-top:8px;}
+
+  .btn-row{display:flex;gap:10px;margin-top:18px;}
+  .btn-cancel{flex:1;padding:13px;border:1.5px solid #e5e5ea;border-radius:12px;background:#fff;color:#8e8e93;font-size:15px;cursor:pointer;font-family:inherit;}
+  .btn-save{flex:2;padding:13px;border:none;border-radius:12px;background:#8FBCDA;color:#fff;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit;}
+  .btn-save:active{background:#6fa3c7;}
+  .btn-del{margin-top:10px;width:100%;padding:11px;border:1.5px solid #ffe0de;border-radius:12px;background:#fff8f8;color:#e05c5c;font-size:14px;cursor:pointer;font-family:inherit;}
+  .btn-quick-add{width:100%;padding:12px;border:1.5px dashed #8FBCDA;border-radius:12px;background:#f0f7fd;color:#4a7fa0;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;letter-spacing:0.02em;}
+  .btn-quick-add:active{background:#daedf8;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>진료 스케줄</h1>
+    <p>교수님 요일별 스케줄 한눈에 보기</p>
+  </div>
+
+  <div class="filter-bar" id="filter-bar"></div>
+
+  <div class="legend">
+    <div class="leg"><div class="leg-box am-bg"></div>오전</div>
+    <div class="leg"><div class="leg-box pm-bg"></div>오후</div>
+    <div class="leg"><div class="leg-box" style="background:linear-gradient(180deg,#A8C8E8 50%,#F4A896 50%);border-radius:3px;"></div>오전+오후</div>
+    <div class="leg"><div class="leg-box none-bg"></div>휴진</div>
+  </div>
+
+  <div class="tbl-card" id="tbl-card"></div>
+  <div style="height:160px;"></div>
+</div>
+
+<button class="fab" onclick="openAddModal()" aria-label="교수 추가">＋</button>
+
+<!-- Modal -->
+<div class="overlay" id="overlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h2 id="modal-title">교수 추가</h2>
+
+    <div class="form-group">
+      <label class="form-label">병원명</label>
+      <input class="finp" id="f-hospital" placeholder="예) 충남대학교병원" autocomplete="off">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">교수명</label>
+        <input class="finp" id="f-name" placeholder="예) 홍길동" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label class="form-label">진료과</label>
+        <select class="fsel" id="f-dept-sel" onchange="onDeptChange(this.value)">
+          <option value="">선택</option>
+          <option value="소아감염">소아감염</option>
+          <option value="신생아">신생아</option>
+          <option value="감염내과">감염내과</option>
+          <option value="가정의학과">가정의학과</option>
+          <option value="__">직접 입력</option>
+        </select>
+        <input class="finp finp-extra" id="f-dept-inp" placeholder="진료과 입력" autocomplete="off" style="display:none;">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">점심시간 <span style="font-weight:400;color:#aaa;">(선택)</span></label>
+      <input class="finp" id="f-lunch" placeholder="예) 12:00~13:00" autocomplete="off">
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal()">취소</button>
+      <button class="btn-save" onclick="saveProf()">저장</button>
+    </div>
+    <button class="btn-del" id="del-btn" style="display:none;" onclick="deleteProf()">이 교수 삭제</button>
+  </div>
+</div>
+
+<script>
+const DAYS=['월','화','수','목','금'];
+const STATES=[null,'am','pm','both'];
+const DEPT_LIST=['소아감염','신생아','감염내과','가정의학과'];
+let profs=JSON.parse(localStorage.getItem('mdschedv1')||'[]');
+let filter='all';
+let editId=null;
+
+function save(){localStorage.setItem('mdschedv1',JSON.stringify(profs));}
+
+function onDeptChange(v){
+  const inp=document.getElementById('f-dept-inp');
+  inp.style.display=(v==='__')?'block':'none';
+  if(v==='__') inp.focus();
+}
+
+function getDept(){
+  const v=document.getElementById('f-dept-sel').value;
+  if(v==='__') return document.getElementById('f-dept-inp').value.trim();
+  return v;
+}
+
+function setDept(dept){
+  const sel=document.getElementById('f-dept-sel');
+  const inp=document.getElementById('f-dept-inp');
+  if(DEPT_LIST.includes(dept)){sel.value=dept;inp.style.display='none';inp.value='';}
+  else if(dept){sel.value='__';inp.style.display='block';inp.value=dept;}
+  else{sel.value='';inp.style.display='none';inp.value='';}
+}
+
+function slotHtml(state){
+  if(state==='am') return '<div class="slot"><div class="half am-color"><span class="half-label">오전</span></div><div class="half empty-color"></div></div>';
+  if(state==='pm') return '<div class="slot"><div class="half empty-color"></div><div class="half pm-color"><span class="half-label-pm">오후</span></div></div>';
+  if(state==='both') return '<div class="slot"><div class="half am-color"><span class="half-label">오전</span></div><div class="half pm-color"><span class="half-label-pm">오후</span></div></div>';
+  return '<div class="slot"><div class="half empty-color"></div><div class="half empty-color"></div></div>';
+}
+
+// 병원 인덱스 맵 — 버튼과 데이터를 분리해서 한글/특수문자 문제 완전 해결
+let hospitalList=[];
+
+function renderFilters(){
+  hospitalList=[...new Set(profs.map(p=>p.hospital))];
+  const bar=document.getElementById('filter-bar');
+  bar.innerHTML='';
+
+  const allBtn=document.createElement('button');
+  allBtn.className='chip'+(filter==='all'?' on':'');
+  allBtn.textContent='전체';
+  allBtn.dataset.idx='all';
+  bar.appendChild(allBtn);
+
+  hospitalList.forEach((h,i)=>{
+    const btn=document.createElement('button');
+    btn.className='chip'+(filter===h?' on':'');
+    btn.textContent=h;
+    btn.dataset.idx=String(i);
+    bar.appendChild(btn);
+  });
+}
+
+// 이벤트 위임으로 필터 클릭 처리 — innerHTML onclick 완전 제거
+document.getElementById('filter-bar').addEventListener('click',function(e){
+  const btn=e.target.closest('button');
+  if(!btn) return;
+  const idx=btn.dataset.idx;
+  if(idx==='all') filter='all';
+  else filter=hospitalList[parseInt(idx)];
+  renderFilters();
+  renderTable();
+});
+
+function renderTable(){
+  const card=document.getElementById('tbl-card');
+  const list=filter==='all'?[...profs]:profs.filter(p=>p.hospital===filter);
+
+  if(!list.length){
+    card.innerHTML='<div class="empty">'+(filter==='all'?'＋ 버튼을 눌러<br>첫 번째 교수님을<br>추가해 보세요':'이 병원에 등록된 교수님이 없습니다')+'</div>';
+    if(filter!=='all'){
+      const wrap=document.createElement('div');
+      wrap.style.cssText='padding:0 16px 16px;';
+      const qBtn=document.createElement('button');
+      qBtn.className='btn-quick-add';
+      qBtn.textContent='＋ '+filter+'에 교수님 추가';
+      qBtn.dataset.action='quickadd';
+      wrap.appendChild(qBtn);
+      card.appendChild(wrap);
+    }
+    return;
+  }
+
+  const hospOrder=filter==='all'?[...new Set(list.map(p=>p.hospital))]:[filter];
+  const byHosp={};
+  list.forEach(p=>{if(!byHosp[p.hospital])byHosp[p.hospital]=[];byHosp[p.hospital].push(p);});
+
+  const tbl=document.createElement('table');
+  const thead=document.createElement('thead');
+  const hr=document.createElement('tr');
+  const thName=document.createElement('th');
+  thName.className='col-name';
+  if(filter!=='all'){
+    const span=document.createElement('span');
+    span.style.cssText='font-size:10px;color:#8FBCDA;font-weight:400;';
+    span.textContent='🏥 '+filter;
+    thName.appendChild(span);
+  }
+  hr.appendChild(thName);
+  DAYS.forEach(d=>{const th=document.createElement('th');th.textContent=d;hr.appendChild(th);});
+  thead.appendChild(hr);
+  tbl.appendChild(thead);
+
+  const tbody=document.createElement('tbody');
+  hospOrder.forEach(h=>{
+    const ps=byHosp[h]||[];
+    if(filter==='all'){
+      const htr=document.createElement('tr');
+      htr.className='hosp-row';
+      const htd=document.createElement('td');
+      htd.colSpan=6;
+      htd.textContent='🏥 '+h;
+      htr.appendChild(htd);
+      tbody.appendChild(htr);
+    }
+    ps.forEach(p=>{
+      const tr=document.createElement('tr');
+      const nameTd=document.createElement('td');
+      nameTd.className='name-cell';
+      nameTd.dataset.action='edit';
+      nameTd.dataset.id=p.id;
+      nameTd.innerHTML=p.name+'<span class="sub">'+p.dept+'</span>'+(p.lunch?'<span class="lunch-lbl">'+p.lunch+'</span>':'');
+      tr.appendChild(nameTd);
+      DAYS.forEach(d=>{
+        const td=document.createElement('td');
+        td.className='slot-cell';
+        td.dataset.action='cycle';
+        td.dataset.id=p.id;
+        td.dataset.day=d;
+        td.innerHTML=slotHtml(p.sched[d]);
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  });
+  tbl.appendChild(tbody);
+
+  card.innerHTML='';
+  card.appendChild(tbl);
+
+  if(filter!=='all'){
+    const wrap=document.createElement('div');
+    wrap.style.cssText='padding:10px 12px 12px;border-top:1px solid #f0f0f0;';
+    const qBtn=document.createElement('button');
+    qBtn.className='btn-quick-add';
+    qBtn.textContent='＋ 이 병원에 교수님 추가';
+    qBtn.dataset.action='quickadd';
+    wrap.appendChild(qBtn);
+    card.appendChild(wrap);
+  }
+}
+
+// 테이블 이벤트 위임
+document.getElementById('tbl-card').addEventListener('click',function(e){
+  const el=e.target.closest('[data-action]');
+  if(!el) return;
+  const action=el.dataset.action;
+  if(action==='edit'){openEdit(Number(el.dataset.id));}
+  else if(action==='cycle'){cycleSlot(Number(el.dataset.id),el.dataset.day);}
+  else if(action==='quickadd'){openQuickAdd(filter);}
+});
+
+function cycleSlot(id,day){
+  const p=profs.find(x=>x.id===id);if(!p)return;
+  const i=STATES.indexOf(p.sched[day]);
+  p.sched[day]=STATES[(i+1)%STATES.length];
+  save();renderTable();
+}
+
+function openAddModal(){
+  editId=null;
+  document.getElementById('modal-title').textContent='교수 추가';
+  document.getElementById('f-hospital').value='';
+  document.getElementById('f-name').value='';
+  setDept('');
+  document.getElementById('f-lunch').value='';
+  document.getElementById('del-btn').style.display='none';
+  document.getElementById('overlay').classList.add('open');
+}
+
+function openQuickAdd(hospitalName){
+  editId=null;
+  document.getElementById('modal-title').textContent='교수 추가';
+  document.getElementById('f-hospital').value=hospitalName;
+  document.getElementById('f-name').value='';
+  setDept('');
+  document.getElementById('f-lunch').value='';
+  document.getElementById('del-btn').style.display='none';
+  document.getElementById('overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('f-name').focus(),300);
+}
+
+function openEdit(id){
+  const p=profs.find(x=>x.id===id);if(!p)return;
+  editId=id;
+  document.getElementById('modal-title').textContent='교수 수정';
+  document.getElementById('f-hospital').value=p.hospital;
+  document.getElementById('f-name').value=p.name;
+  setDept(p.dept);
+  document.getElementById('f-lunch').value=p.lunch||'';
+  document.getElementById('del-btn').style.display='block';
+  document.getElementById('overlay').classList.add('open');
+}
+
+function closeModal(){document.getElementById('overlay').classList.remove('open');}
+
+document.getElementById('overlay').addEventListener('click',function(e){if(e.target===this)closeModal();});
+
+function saveProf(){
+  const hospital=document.getElementById('f-hospital').value.trim();
+  const name=document.getElementById('f-name').value.trim();
+  const dept=getDept();
+  const lunch=document.getElementById('f-lunch').value.trim();
+  if(!hospital||!name||!dept){alert('병원명, 교수명, 진료과를 입력해주세요.');return;}
+  if(editId){Object.assign(profs.find(x=>x.id===editId),{hospital,name,dept,lunch});}
+  else{profs.push({id:Date.now(),hospital,name,dept,lunch,sched:{월:null,화:null,수:null,목:null,금:null}});}
+  save();closeModal();render();
+}
+
+function deleteProf(){
+  if(!confirm('이 교수님을 삭제할까요?'))return;
+  profs=profs.filter(x=>x.id!==editId);
+  save();closeModal();render();
+}
+
+function render(){renderFilters();renderTable();}
+render();
+</script>
+
+</body>
+</html>
